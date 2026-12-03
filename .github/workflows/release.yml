@@ -1,0 +1,328 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão para release (ex: v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-C opt-level=3 -C lto=yes -C codegen-units=1 -C strip=symbols -C panic=abort"
+
+jobs:
+  # Extrai versão da tag
+  prepare:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.extract_version.outputs.version }}
+      tag: ${{ steps.extract_version.outputs.tag }}
+    steps:
+      - id: extract_version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Release: $TAG (version: $VERSION)"
+
+  # Linux x86_64 musl (estático)
+  build-linux-x64:
+    name: Build Linux x86_64 (musl)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-unknown-linux-musl
+      - name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-x64-release-${{ needs.prepare.outputs.version }}
+      - name: Build release
+        run: cargo build --release --target x86_64-unknown-linux-musl
+      - name: Strip binary
+        run: strip target/x86_64-unknown-linux-musl/release/goros
+      - name: Test binary
+        run: ./target/x86_64-unknown-linux-musl/release/goros --version
+      - name: Create tar.gz
+        run: |
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-musl/release/goros dist/
+          cd dist
+          tar czf goros-${{ needs.prepare.outputs.tag }}-x86_64-unknown-linux-musl.tar.gz goros
+          sha256sum goros-${{ needs.prepare.outputs.tag }}-x86_64-unknown-linux-musl.tar.gz > SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-x86_64-unknown-linux-musl
+          path: dist/
+          retention-days: 30
+
+  # Linux x86_64 .deb
+  build-linux-deb:
+    name: Build Linux .deb (Debian/Ubuntu)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-deb-release-${{ needs.prepare.outputs.version }}
+      - name: Build .deb
+        run: cargo deb --no-build --target x86_64-unknown-linux-gnu
+      - name: Find .deb
+        id: find_deb
+        run: |
+          DEB=$(find target -name "goros_*.deb" | head -1)
+          echo "deb_path=$DEB" >> $GITHUB_OUTPUT
+      - name: Rename and copy
+        run: |
+          mkdir -p dist
+          cp "${{ steps.find_deb.outputs.deb_path }}" dist/goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu.deb
+          cd dist
+          sha256sum goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu.deb >> SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu-deb
+          path: dist/
+          retention-days: 30
+
+  # Linux x86_64 .rpm
+  build-linux-rpm:
+    name: Build Linux .rpm (Fedora/RHEL)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-generate-rpm
+        run: cargo install cargo-generate-rpm --locked
+      - name: Install rpm tools
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-rpm-release-${{ needs.prepare.outputs.version }}
+      - name: Build .rpm
+        run: cargo generate-rpm
+      - name: Find .rpm
+        id: find_rpm
+        run: |
+          RPM=$(find target -name "goros-*.rpm" | head -1)
+          echo "rpm_path=$RPM" >> $GITHUB_OUTPUT
+      - name: Rename and copy
+        run: |
+          mkdir -p dist
+          cp "${{ steps.find_rpm.outputs.rpm_path }}" dist/goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu.rpm
+          cd dist
+          sha256sum goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu.rpm >> SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-x86_64-linux-gnu-rpm
+          path: dist/
+          retention-days: 30
+
+  # Linux ARM64 musl
+  build-linux-arm64:
+    name: Build Linux ARM64 (musl)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: aarch64-unknown-linux-musl
+      - name: Install cross-compilation tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu musl-tools
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-arm64-release-${{ needs.prepare.outputs.version }}
+      - name: Build release
+        run: |
+          export CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc
+          export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc
+          cargo build --release --target aarch64-unknown-linux-musl
+      - name: Strip binary
+        run: aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/goros
+      - name: Test binary (with qemu)
+        run: |
+          sudo apt-get install -y qemu-user-static
+          qemu-aarch64-static ./target/aarch64-unknown-linux-musl/release/goros --version
+      - name: Create tar.gz
+        run: |
+          mkdir -p dist
+          cp target/aarch64-unknown-linux-musl/release/goros dist/
+          cd dist
+          tar czf goros-${{ needs.prepare.outputs.tag }}-aarch64-unknown-linux-musl.tar.gz goros
+          sha256sum goros-${{ needs.prepare.outputs.tag }}-aarch64-unknown-linux-musl.tar.gz >> SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-aarch64-unknown-linux-musl
+          path: dist/
+          retention-days: 30
+
+  # Linux ARM64 .deb (para Termux)
+  build-termux-deb:
+    name: Build Termux .deb (ARM64)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: aarch64-linux-android
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          ndk-version: r27c
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: termux-arm64-release-${{ needs.prepare.outputs.version }}
+      - name: Build for Android/Termux
+        run: |
+          cargo ndk --target aarch64-linux-android --platform 28 build --release
+      - name: Create Termux package structure
+        run: |
+          mkdir -p dist/data/data/com.termux/files/usr/bin
+          cp target/aarch64-linux-android/release/goros dist/data/data/com.termux/files/usr/bin/
+          cd dist
+          # Cria DEBIAN/control
+          mkdir -p DEBIAN
+          cat > DEBIAN/control << 'EOF'
+Package: goros
+Version: ${{ needs.prepare.outputs.version }}
+Architecture: aarch64
+Maintainer: Tiago Rabelo da Silva <tiago@exemplo.com>
+Description: Generator Of Randomness, Open Source - Mega-Sena statistics lab
+Section: utils
+Priority: optional
+EOF
+          # Cria .deb
+          dpkg-deb --build dist goros-${{ needs.prepare.outputs.tag }}-aarch64-termux.deb
+          sha256sum goros-${{ needs.prepare.outputs.tag }}-aarch64-termux.deb >> SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-aarch64-termux
+          path: dist/goros-${{ needs.prepare.outputs.tag }}-aarch64-termux.deb
+          retention-days: 30
+
+  # Windows x86_64
+  build-windows:
+    name: Build Windows x86_64
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-release-${{ needs.prepare.outputs.version }}
+      - name: Build release
+        run: cargo build --release
+      - name: Test binary
+        run: .\target\release\goros.exe --version
+      - name: Create zip
+        run: |
+          mkdir dist
+          Copy-Item target\release\goros.exe dist\
+          cd dist
+          Compress-Archive -Path goros.exe -DestinationPath "goros-${{ needs.prepare.outputs.tag }}-x86_64-pc-windows-msvc.zip"
+          Get-FileHash -Algorithm SHA256 "goros-${{ needs.prepare.outputs.tag }}-x86_64-pc-windows-msvc.zip" | Select-Object -ExpandProperty Hash | Out-File SHA256SUMS.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goros-${{ needs.prepare.outputs.tag }}-x86_64-pc-windows-msvc
+          path: dist/
+          retention-days: 30
+
+  # Cria Release no GitHub
+  create-release:
+    name: Create GitHub Release
+    needs: 
+      - prepare
+      - build-linux-x64
+      - build-linux-deb
+      - build-linux-rpm
+      - build-linux-arm64
+      - build-termux-deb
+      - build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: goros-${{ needs.prepare.outputs.tag }}-*
+          merge-multiple: true
+      
+      - name: Organize artifacts
+        run: |
+          mkdir -p release_assets
+          find artifacts -name "*.tar.gz" -o -name "*.deb" -o -name "*.rpm" -o -name "*.zip" -o -name "SHA256SUMS.txt" | while read f; do
+            cp "$f" release_assets/
+          done
+          # Consolida SHA256SUMS
+          cat release_assets/SHA256SUMS.txt 2>/dev/null | sort -u > SHA256SUMS.txt || true
+          cp SHA256SUMS.txt release_assets/
+      
+      - name: Generate changelog
+        id: changelog
+        run: |
+          # Gera changelog a partir dos commits desde a última tag
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            git log --pretty=format:"- %s (%h)" $PREV_TAG..HEAD > CHANGELOG.md
+          else
+            git log --pretty=format:"- %s (%h)" > CHANGELOG.md
+          fi
+          cat CHANGELOG.md
+      
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: GOROS ${{ needs.prepare.outputs.tag }}
+          body_path: CHANGELOG.md
+          files: release_assets/*
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

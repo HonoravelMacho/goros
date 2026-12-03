@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+Cargo.lock
+*.swp
+*.tmp
+.DS_Store
+*.log
+dist/
+artifacts/
+release_assets/
+CHANGELOG.md
+SHA256SUMS.txt
