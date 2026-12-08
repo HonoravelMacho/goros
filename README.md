@@ -12,7 +12,7 @@
   ██████  ██████  ███████ ██   ██ ██   ██ 
 ```
 
-**Generator Of Randomness, Open Source  v0.1.1**  
+**Generator Of Randomness, Open Source  v0.1.2**  
 *Playing with randomness, promising nothing.*
 
 **Aviso: todo sorteio é aleatório; o GOROS é um laboratório, não um oráculo.**
