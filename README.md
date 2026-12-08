@@ -12,7 +12,7 @@
   ██████  ██████  ███████ ██   ██ ██   ██ 
 ```
 
-**Generator Of Randomness, Open Source  v0.1.0**  
+**Generator Of Randomness, Open Source  v0.1.1**  
 *Playing with randomness, promising nothing.*
 
 **Aviso: todo sorteio é aleatório; o GOROS é um laboratório, não um oráculo.**
@@ -25,14 +25,23 @@ O nome é uma brincadeira honesta: o GOROS **brinca com a aleatoriedade**, mede 
 
 ---
 
-## 📦 Instalação
+## 📦 Instalação e Atualização no Android (Termux)
 
-### 📱 Termux (Android) — Comando Único
-Para instalar e executar diretamente no seu Android via Termux com um único comando:
+### 📱 Instalação Inicial (Comando Único)
+Para instalar e executar diretamente no seu Android via Termux:
 
 ```bash
 pkg update && pkg install -y rust build-essential git && git clone https://github.com/HonoravelMacho/goros && cd goros && cargo install --path . && goros
 ```
+
+### 🔄 Como Atualizar (Termux)
+Para atualizar para a versão mais recente diretamente no Termux:
+
+```bash
+cd goros && git pull origin main && cargo install --path . && goros
+```
+
+> **Nota sobre Performance no Android (Termux):** Ao gerar o **Top 50 de 6 números** (Opção 3 do menu), o GOROS enumera e avalia **50.063.860 combinações** C(60,6). Em processadores móveis (ARM), isso pode levar de alguns minutos até pouco mais de 10 minutos dependendo do seu aparelho. A barra de progresso indicará o andamento. Se inserir poucos sorteios (ex: 10), a calibração funciona perfeitamente, mas a enumeração completa das 50 milhões de combinações ainda processa todo o espaço amostral da Mega-Sena.
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "goros"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 description = "Generator Of Randomness, Open Source - Laboratório offline de estatística e combinatória para sequências da Mega-Sena"
