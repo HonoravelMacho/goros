@@ -78,7 +78,7 @@ impl Combination7 {
     pub fn from_numbers(nums: &[u8; 7]) -> Self {
         let numbers = *nums;
         let mut sub_combinations = [Combination6(0); 7];
-        
+
         // Gera as 7 sub-combinações de 6 (removendo um número por vez)
         for i in 0..7 {
             let mut sub = [0u8; 6];
@@ -91,7 +91,7 @@ impl Combination7 {
             }
             sub_combinations[i] = Combination6::from_numbers(&sub);
         }
-        
+
         Self {
             numbers,
             sub_combinations,
@@ -119,7 +119,7 @@ impl fmt::Display for Combination7 {
 pub struct Draw {
     pub numbers: [u8; 6],
     pub draw_number: Option<u32>, // número do concurso
-    pub date: Option<String>,      // data do sorteio
+    pub date: Option<String>,     // data do sorteio
 }
 
 impl Draw {
@@ -214,13 +214,13 @@ impl DrawHistory {
     pub fn delays(&self) -> [u32; 60] {
         let mut delays = [0u32; 60];
         let mut last_seen = [None::<usize>; 60];
-        
+
         for (idx, draw) in self.draws.iter().enumerate() {
             for &n in &draw.numbers {
                 last_seen[(n - 1) as usize] = Some(idx);
             }
         }
-        
+
         let total = self.draws.len();
         for i in 0..60 {
             delays[i] = match last_seen[i] {
@@ -236,7 +236,7 @@ impl DrawHistory {
         let mut pairs = [[0u32; 60]; 60];
         for draw in &self.draws {
             for i in 0..6 {
-                for j in i+1..6 {
+                for j in i + 1..6 {
                     let a = (draw.numbers[i] - 1) as usize;
                     let b = (draw.numbers[j] - 1) as usize;
                     pairs[a][b] += 1;
@@ -253,8 +253,8 @@ impl DrawHistory {
         let mut triplets = HashMap::new();
         for draw in &self.draws {
             for i in 0..6 {
-                for j in i+1..6 {
-                    for k in j+1..6 {
+                for j in i + 1..6 {
+                    for k in j + 1..6 {
                         let t = (draw.numbers[i], draw.numbers[j], draw.numbers[k]);
                         *triplets.entry(t).or_insert(0) += 1;
                     }
@@ -308,9 +308,9 @@ fn hypergeometric_probs() -> (f64, f64, f64) {
     // Quina: C(6,5)*C(54,1) / C(60,6) = 6*54 / 50063860
     // Sena: C(6,6)*C(54,0) / C(60,6) = 1 / 50063860
     let total = 50_063_860.0;
-    let prob_quadra = (15.0 * 1431.0) / total;  // ~0.000429
-    let prob_quina = (6.0 * 54.0) / total;      // ~0.00000647
-    let prob_sena = 1.0 / total;                // ~0.00000001997
+    let prob_quadra = (15.0 * 1431.0) / total; // ~0.000429
+    let prob_quina = (6.0 * 54.0) / total; // ~0.00000647
+    let prob_sena = 1.0 / total; // ~0.00000001997
     (prob_quadra, prob_quina, prob_sena)
 }
 
@@ -334,9 +334,9 @@ impl RankedGuess7 {
         // Quina: C(7,5)*C(53,2) / C(60,7)
         // Sena: C(7,6)*C(53,1) / C(60,7)
         let total = 386_206_920.0;
-        let prob_quadra = (35.0 * 23426.0) / total;  // C(7,4)=35, C(53,3)=23426
-        let prob_quina = (21.0 * 1378.0) / total;    // C(7,5)=21, C(53,2)=1378
-        let prob_sena = (7.0 * 53.0) / total;        // C(7,6)=7, C(53,1)=53
+        let prob_quadra = (35.0 * 23426.0) / total; // C(7,4)=35, C(53,3)=23426
+        let prob_quina = (21.0 * 1378.0) / total; // C(7,5)=21, C(53,2)=1378
+        let prob_sena = (7.0 * 53.0) / total; // C(7,6)=7, C(53,1)=53
         Self {
             position,
             combination,
@@ -354,8 +354,8 @@ impl RankedGuess7 {
 pub struct BacktestResult {
     pub train_size: usize,
     pub test_size: usize,
-    pub model_hits: Vec<usize>,     // acertos do modelo (quadra, quina, sena)
-    pub random_hits: Vec<usize>,    // acertos do baseline aleatório
+    pub model_hits: Vec<usize>,  // acertos do modelo (quadra, quina, sena)
+    pub random_hits: Vec<usize>, // acertos do baseline aleatório
     pub chi2_pvalue: f64,
     pub binomial_pvalue: f64,
     pub conclusion: String,

@@ -18,7 +18,9 @@ lazy_static::lazy_static! {
 
 /// Retorna C(n, k) pré-calculado
 pub fn binomial(n: usize, k: usize) -> u64 {
-    if k > n || k > 8 { return 0; }
+    if k > n || k > 8 {
+        return 0;
+    }
     BINOMIAL[n][k]
 }
 
@@ -70,7 +72,11 @@ pub fn test_bijection() {
         assert_eq!(rank, r, "Falha na bijecção para rank {}", rank);
     }
     // Testa alguns ranks altos
-    for rank in [TOTAL_COMBINATIONS_6 - 1, TOTAL_COMBINATIONS_6 - 2, TOTAL_COMBINATIONS_6 / 2] {
+    for rank in [
+        TOTAL_COMBINATIONS_6 - 1,
+        TOTAL_COMBINATIONS_6 - 2,
+        TOTAL_COMBINATIONS_6 / 2,
+    ] {
         let comb = unrank_6(rank);
         let r = rank_6(&comb);
         assert_eq!(rank, r, "Falha na bijecção para rank alto {}", rank);
@@ -91,7 +97,7 @@ where
 pub fn split_work_6(num_threads: usize) -> Vec<(u64, u64)> {
     let chunk_size = TOTAL_COMBINATIONS_6 / num_threads as u64;
     let mut ranges = Vec::with_capacity(num_threads);
-    
+
     for i in 0..num_threads {
         let start = i as u64 * chunk_size;
         let end = if i == num_threads - 1 {
@@ -152,7 +158,7 @@ pub fn rank_7(nums: &[u8; 7]) -> u64 {
 pub fn split_work_7(num_threads: usize) -> Vec<(u64, u64)> {
     let chunk_size = TOTAL_COMBINATIONS_7 / num_threads as u64;
     let mut ranges = Vec::with_capacity(num_threads);
-    
+
     for i in 0..num_threads {
         let start = i as u64 * chunk_size;
         let end = if i == num_threads - 1 {

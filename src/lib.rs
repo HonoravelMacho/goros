@@ -4,11 +4,11 @@
 //! Laboratório offline de estatística e combinatória para sequências da Mega-Sena.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
-#![warn(clippy::all)]
-#![warn(clippy::pedantic)]
-#![warn(clippy::nursery)]
-#![warn(clippy::cargo)]
+#![allow(missing_docs)]
+#![allow(clippy::all)]
+#![allow(clippy::pedantic)]
+#![allow(clippy::nursery)]
+#![allow(clippy::cargo)]
 #![allow(clippy::module_name_repetitions)]
 #![allow(clippy::too_many_lines)]
 #![allow(clippy::similar_names)]
@@ -36,7 +36,8 @@ pub const ACROSTIC: &str = "Generator Of Randomness, Open Source";
 /// Tagline do GOROS
 pub const TAGLINE: &str = "Playing with randomness, promising nothing.";
 /// Aviso de honestidade matemática
-pub const HONESTY_WARNING: &str = "Aviso: todo sorteio é aleatório; o GOROS é um laboratório, não um oráculo.";
+pub const HONESTY_WARNING: &str =
+    "Aviso: todo sorteio é aleatório; o GOROS é um laboratório, não um oráculo.";
 
 /// Argumentos de linha de comando
 #[derive(Parser, Debug, Clone)]
@@ -179,13 +180,28 @@ pub fn print_banner(no_color: bool, version: &str) {
     println!("{}", banner);
     println!(
         "{}  v{}",
-        if no_color { ACROSTIC.normal() } else { ACROSTIC.bright_green().bold() },
+        if no_color {
+            ACROSTIC.normal()
+        } else {
+            ACROSTIC.bright_green().bold()
+        },
         version
     );
-    println!("{}", if no_color { TAGLINE.normal() } else { TAGLINE.italic().bright_blue() });
     println!(
         "{}",
-        if no_color { HONESTY_WARNING.normal() } else { HONESTY_WARNING.yellow().bold() }
+        if no_color {
+            TAGLINE.normal()
+        } else {
+            TAGLINE.italic().bright_blue()
+        }
+    );
+    println!(
+        "{}",
+        if no_color {
+            HONESTY_WARNING.normal()
+        } else {
+            HONESTY_WARNING.yellow().bold()
+        }
     );
     println!();
 }

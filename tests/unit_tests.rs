@@ -1,13 +1,7 @@
 //! Testes unitários abrangentes
 
 use goros::{
-    combinatorics::*,
-    models::*,
-    features::*,
-    score::*,
-    input::*,
-    backtest::*,
-    ScoreWeights,
+    backtest::*, combinatorics::*, features::*, input::*, models::*, score::*, ScoreWeights,
 };
 
 #[test]
@@ -28,14 +22,14 @@ fn test_rank_unrank_6_bijection() {
         let r = rank_6_fast(&comb);
         assert_eq!(rank, r, "Falha bijecção rank {}", rank);
     }
-    
+
     // Testa ranks intermediários
     for rank in [10000, 100000, 1000000, TOTAL_COMBINATIONS_6 / 2] {
         let comb = unrank_6(rank);
         let r = rank_6_fast(&comb);
         assert_eq!(rank, r, "Falha bijecção rank {}", rank);
     }
-    
+
     // Último rank
     let comb = unrank_6(TOTAL_COMBINATIONS_6 - 1);
     assert_eq!(comb.numbers(), [55, 56, 57, 58, 59, 60]);
@@ -49,7 +43,7 @@ fn test_rank_unrank_7_bijection() {
         let r = rank_7(&nums);
         assert_eq!(rank, r, "Falha bijecção 7 rank {}", rank);
     }
-    
+
     let nums = unrank_7(TOTAL_COMBINATIONS_7 - 1);
     assert_eq!(nums, [54, 55, 56, 57, 58, 59, 60]);
     assert_eq!(rank_7(&nums), TOTAL_COMBINATIONS_7 - 1);
@@ -60,7 +54,7 @@ fn test_combination6_validation() {
     let comb = Combination6::from_numbers(&[1, 2, 3, 4, 5, 6]);
     assert!(comb.is_valid());
     assert_eq!(comb.count(), 6);
-    
+
     // Testa interseção
     let comb2 = Combination6::from_numbers(&[1, 2, 3, 10, 20, 30]);
     assert_eq!(comb.intersection(&comb2), 3);
@@ -71,13 +65,13 @@ fn test_combination6_validation() {
 fn test_combination7_subcombinations() {
     let nums = [1, 2, 3, 4, 5, 6, 7];
     let comb7 = Combination7::from_numbers(&nums);
-    
+
     assert_eq!(comb7.sub_combinations.len(), 7);
     for sub in &comb7.sub_combinations {
         assert_eq!(sub.count(), 6);
         assert!(sub.is_valid());
     }
-    
+
     // Verifica se cada sub-combinação tem 6 dos 7 números
     for (i, sub) in comb7.sub_combinations.iter().enumerate() {
         let sub_nums = sub.numbers();
@@ -92,11 +86,11 @@ fn test_combination7_subcombinations() {
 fn test_draw_validation() {
     let draw = Draw::new([1, 2, 3, 4, 5, 6]);
     assert!(draw.validate().is_ok());
-    
+
     // Número fora do range
     let draw = Draw::new([1, 2, 3, 4, 5, 61]);
     assert!(draw.validate().is_err());
-    
+
     // Repetido
     let draw = Draw::new([1, 2, 3, 4, 5, 5]);
     assert!(draw.validate().is_err());
@@ -107,7 +101,7 @@ fn test_draw_history_frequency() {
     let mut history = DrawHistory::new();
     history.add_draw(Draw::new([1, 2, 3, 4, 5, 6]));
     history.add_draw(Draw::new([1, 2, 3, 7, 8, 9]));
-    
+
     let freq = history.frequency();
     assert_eq!(freq[0], 2); // número 1
     assert_eq!(freq[1], 2); // número 2
@@ -122,19 +116,19 @@ fn test_draw_history_delays() {
     let mut history = DrawHistory::new();
     history.add_draw(Draw::new([1, 2, 3, 4, 5, 6]));
     history.add_draw(Draw::new([7, 8, 9, 10, 11, 12]));
-    
+
     let delays = history.delays();
     // Números 1-6 apareceram no penúltimo sorteio (atraso 1)
-    for i in 0..6 {
-        assert_eq!(delays[i], 1);
+    for &d in &delays[0..6] {
+        assert_eq!(d, 1);
     }
     // Números 7-12 apareceram no último sorteio (atraso 0)
-    for i in 6..12 {
-        assert_eq!(delays[i], 0);
+    for &d in &delays[6..12] {
+        assert_eq!(d, 0);
     }
     // Números 13-60 nunca apareceram (atraso 2)
-    for i in 12..60 {
-        assert_eq!(delays[i], 2);
+    for &d in &delays[12..60] {
+        assert_eq!(d, 2);
     }
 }
 
@@ -143,7 +137,7 @@ fn test_pair_cooccurrence() {
     let mut history = DrawHistory::new();
     history.add_draw(Draw::new([1, 2, 3, 4, 5, 6]));
     history.add_draw(Draw::new([1, 2, 7, 8, 9, 10]));
-    
+
     let pairs = history.pair_cooccurrence();
     // Par (1,2) apareceu 2 vezes
     assert_eq!(pairs[0][1], 2);
@@ -158,7 +152,7 @@ fn test_feature_decade_profile() {
     let comb = Combination6::from_numbers(&[1, 11, 21, 31, 41, 51]);
     let profile = feature.profile_string(&comb);
     assert_eq!(profile, "1-1-1-1-1-1");
-    
+
     let history = DrawHistory::new();
     let score = feature.score(&comb, &history);
     assert_eq!(score, 0.0); // histórico vazio
@@ -171,7 +165,7 @@ fn test_feature_parity() {
     let nums = comb.numbers();
     let evens = nums.iter().filter(|&&n| n % 2 == 0).count();
     assert_eq!(evens, 6);
-    
+
     let history = DrawHistory::new();
     let score = feature.score(&comb, &history);
     assert_eq!(score, 0.0);
@@ -179,12 +173,14 @@ fn test_feature_parity() {
 
 #[test]
 fn test_feature_consecutive() {
-    let feature = ConsecutiveFeature;
+    let _feature = ConsecutiveFeature;
     let comb = Combination6::from_numbers(&[1, 2, 3, 10, 20, 30]);
     let nums = comb.numbers();
     let mut c = 0;
     for i in 0..5 {
-        if nums[i+1] == nums[i] + 1 { c += 1; }
+        if nums[i + 1] == nums[i] + 1 {
+            c += 1;
+        }
     }
     assert_eq!(c, 2);
 }
@@ -250,7 +246,7 @@ fn test_top_n_heap() {
     top.push(3.0, "b");
     top.push(2.0, "c");
     top.push(4.0, "d");
-    
+
     let sorted = top.into_sorted_vec();
     assert_eq!(sorted.len(), 3);
     assert_eq!(sorted[0].0, 4.0);
@@ -261,9 +257,9 @@ fn test_top_n_heap() {
 #[test]
 fn test_diversify() {
     let mut ranked = vec![
-        (10.0, Combination6::from_numbers(&[1,2,3,4,5,6])),
-        (9.0, Combination6::from_numbers(&[1,2,3,4,5,7])),
-        (8.0, Combination6::from_numbers(&[10,20,30,40,50,60])),
+        (10.0, Combination6::from_numbers(&[1, 2, 3, 4, 5, 6])),
+        (9.0, Combination6::from_numbers(&[1, 2, 3, 4, 5, 7])),
+        (8.0, Combination6::from_numbers(&[10, 20, 30, 40, 50, 60])),
     ];
     let diversified = diversify_top_50(&mut ranked, 3);
     assert_eq!(diversified.len(), 2);
@@ -273,10 +269,10 @@ fn test_diversify() {
 fn test_parse_numbers_line() {
     let nums = parse_numbers_line("1, 2, 3, 4, 5, 6", 1).unwrap();
     assert_eq!(nums, [1, 2, 3, 4, 5, 6]);
-    
+
     let nums = parse_numbers_line("01 05 12 23 45 59", 1).unwrap();
     assert_eq!(nums, [1, 5, 12, 23, 45, 59]);
-    
+
     let nums = parse_numbers_line("1;2;3;4;5;6", 1).unwrap();
     assert_eq!(nums, [1, 2, 3, 4, 5, 6]);
 }
@@ -293,7 +289,7 @@ fn test_chi_square_pvalue() {
     // Teste básico: chi2=0 deve dar p=1
     let p = chi2_pvalue(0.0, 1.0);
     assert!((p - 1.0).abs() < 0.01);
-    
+
     // chi2 grande deve dar p pequeno
     let p = chi2_pvalue(100.0, 1.0);
     assert!(p < 0.01);
@@ -318,7 +314,7 @@ fn test_split_work() {
     assert_eq!(ranges.len(), 4);
     let total: u64 = ranges.iter().map(|(s, e)| e - s).sum();
     assert_eq!(total, TOTAL_COMBINATIONS_6);
-    
+
     let ranges7 = split_work_7(4);
     assert_eq!(ranges7.len(), 4);
     let total7: u64 = ranges7.iter().map(|(s, e)| e - s).sum();

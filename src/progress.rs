@@ -2,10 +2,11 @@
 
 use indicatif::{ProgressBar as IndicatfProgressBar, ProgressStyle};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// Wrapper para barra de progresso com atualização controlada
+#[allow(dead_code)]
 pub struct ProgressBar {
     bar: IndicatfProgressBar,
     start_time: Instant,
@@ -19,7 +20,7 @@ impl ProgressBar {
     /// Cria nova barra de progresso
     pub fn new(total: u64, no_color: bool) -> Self {
         let is_tty = atty::is(atty::Stream::Stdout) && !no_color;
-        
+
         let bar = if is_tty {
             IndicatfProgressBar::new(total)
         } else {
@@ -28,7 +29,7 @@ impl ProgressBar {
 
         // Template de uma linha
         let template = "{msg} [{bar:40.cyan/blue}] {percent:>6}% | {pos:>12}/{len:12} | {per_sec:>10} | ETA {eta}";
-        
+
         if let Ok(style) = ProgressStyle::default_bar().template(template) {
             bar.set_style(style.progress_chars("█▓▒░ "));
         }
@@ -84,7 +85,7 @@ impl ProgressBar {
         let now = Instant::now();
         let mut samples = self.speed_samples.lock().unwrap();
         samples.push((now, current));
-        
+
         if samples.len() > self.max_samples && self.max_samples > 0 {
             samples.remove(0);
         }
@@ -93,25 +94,33 @@ impl ProgressBar {
     /// Calcula velocidade média (itens/seg)
     pub fn current_speed(&self) -> f64 {
         let samples = self.speed_samples.lock().unwrap();
-        if samples.len() < 2 { return 0.0; }
-        
+        if samples.len() < 2 {
+            return 0.0;
+        }
+
         let (first_time, first_pos) = samples[0];
         let (last_time, last_pos) = *samples.last().unwrap();
-        
+
         let dt = last_time.duration_since(first_time).as_secs_f64();
-        if dt <= 0.0 { return 0.0; }
-        
+        if dt <= 0.0 {
+            return 0.0;
+        }
+
         (last_pos - first_pos) as f64 / dt
     }
 
     /// Calcula ETA baseado na velocidade média
     pub fn eta(&self) -> Duration {
         let speed = self.current_speed();
-        if speed <= 0.0 { return Duration::from_secs(0); }
-        
+        if speed <= 0.0 {
+            return Duration::from_secs(0);
+        }
+
         let remaining = self.bar.length().unwrap_or(0) - self.bar.position();
-        if remaining == 0 { return Duration::from_secs(0); }
-        
+        if remaining == 0 {
+            return Duration::from_secs(0);
+        }
+
         Duration::from_secs_f64(remaining as f64 / speed)
     }
 
@@ -182,15 +191,25 @@ impl SimpleProgress {
             return;
         }
         *last_print = now;
-        
+
         let current = self.current.load(Ordering::Relaxed);
-        let percent = if self.total > 0 { current as f64 / self.total as f64 * 100.0 } else { 0.0 };
+        let percent = if self.total > 0 {
+            current as f64 / self.total as f64 * 100.0
+        } else {
+            0.0
+        };
         let elapsed = now.duration_since(self.start_time).as_secs_f64();
-        let speed = if elapsed > 0.0 { current as f64 / elapsed } else { 0.0 };
-        let eta = if speed > 0.0 && self.total > current { 
-            (self.total - current) as f64 / speed 
-        } else { 0.0 };
-        
+        let speed = if elapsed > 0.0 {
+            current as f64 / elapsed
+        } else {
+            0.0
+        };
+        let eta = if speed > 0.0 && self.total > current {
+            (self.total - current) as f64 / speed
+        } else {
+            0.0
+        };
+
         let eta_str = if eta > 0.0 {
             let hrs = eta as u64 / 3600;
             let mins = (eta as u64 % 3600) / 60;
@@ -201,17 +220,25 @@ impl SimpleProgress {
         };
 
         let msg = self.message.lock().unwrap();
-        print!("\r{} [{:>6.1}%] {}/{} | {:.0}/s | ETA {}", 
-            *msg, percent, current, self.total, speed, eta_str);
+        print!(
+            "\r{} [{:>6.1}%] {}/{} | {:.0}/s | ETA {}",
+            *msg, percent, current, self.total, speed, eta_str
+        );
         std::io::Write::flush(&mut std::io::stdout()).ok();
     }
 
     pub fn finish(&self) {
         let current = self.current.load(Ordering::Relaxed);
-        let percent = if self.total > 0 { current as f64 / self.total as f64 * 100.0 } else { 100.0 };
+        let percent = if self.total > 0 {
+            current as f64 / self.total as f64 * 100.0
+        } else {
+            100.0
+        };
         let msg = self.message.lock().unwrap();
-        println!("\r{} [{:>6.1}%] {}/{} | Concluído!          ", 
-            *msg, percent, current, self.total);
+        println!(
+            "\r{} [{:>6.1}%] {}/{} | Concluído!          ",
+            *msg, percent, current, self.total
+        );
     }
 }
 
@@ -236,36 +263,74 @@ pub trait ProgressReporter: Send + Sync {
 }
 
 impl ProgressReporter for ProgressBar {
-    fn set_total(&self, total: u64) { self.set_total(total); }
-    fn set_current(&self, current: u64) { self.set_current(current); }
-    fn inc(&self, delta: u64) { self.inc(delta); }
-    fn set_message(&self, msg: &str) { self.set_message(msg); }
-    fn finish(&self) { self.finish(); }
-    fn finish_with_message(&self, msg: &str) { self.finish_with_message(msg); }
-    fn is_visible(&self) -> bool { self.is_visible() }
+    fn set_total(&self, total: u64) {
+        self.set_total(total);
+    }
+    fn set_current(&self, current: u64) {
+        self.set_current(current);
+    }
+    fn inc(&self, delta: u64) {
+        self.inc(delta);
+    }
+    fn set_message(&self, msg: &str) {
+        self.set_message(msg);
+    }
+    fn finish(&self) {
+        self.finish();
+    }
+    fn finish_with_message(&self, msg: &str) {
+        self.finish_with_message(msg);
+    }
+    fn is_visible(&self) -> bool {
+        self.is_visible()
+    }
 }
 
 impl ProgressReporter for SimpleProgress {
     fn set_total(&self, _total: u64) {}
-    fn set_current(&self, current: u64) { self.set_current(current); }
-    fn inc(&self, delta: u64) { self.inc(delta); }
-    fn set_message(&self, msg: &str) { self.set_message(msg); }
-    fn finish(&self) { self.finish(); }
-    fn finish_with_message(&self, msg: &str) { 
-        self.finish(); 
+    fn set_current(&self, current: u64) {
+        self.set_current(current);
+    }
+    fn inc(&self, delta: u64) {
+        self.inc(delta);
+    }
+    fn set_message(&self, msg: &str) {
+        self.set_message(msg);
+    }
+    fn finish(&self) {
+        self.finish();
+    }
+    fn finish_with_message(&self, msg: &str) {
+        self.finish();
         println!("{}", msg);
     }
-    fn is_visible(&self) -> bool { false }
+    fn is_visible(&self) -> bool {
+        false
+    }
 }
 
 impl ProgressReporter for Box<dyn ProgressReporter> {
-    fn set_total(&self, total: u64) { (**self).set_total(total); }
-    fn set_current(&self, current: u64) { (**self).set_current(current); }
-    fn inc(&self, delta: u64) { (**self).inc(delta); }
-    fn set_message(&self, msg: &str) { (**self).set_message(msg); }
-    fn finish(&self) { (**self).finish(); }
-    fn finish_with_message(&self, msg: &str) { (**self).finish_with_message(msg); }
-    fn is_visible(&self) -> bool { (**self).is_visible() }
+    fn set_total(&self, total: u64) {
+        (**self).set_total(total);
+    }
+    fn set_current(&self, current: u64) {
+        (**self).set_current(current);
+    }
+    fn inc(&self, delta: u64) {
+        (**self).inc(delta);
+    }
+    fn set_message(&self, msg: &str) {
+        (**self).set_message(msg);
+    }
+    fn finish(&self) {
+        (**self).finish();
+    }
+    fn finish_with_message(&self, msg: &str) {
+        (**self).finish_with_message(msg);
+    }
+    fn is_visible(&self) -> bool {
+        (**self).is_visible()
+    }
 }
 
 #[cfg(test)]

@@ -1,11 +1,10 @@
 //! Motor principal de geração de palpites com processamento paralelo
 
 use crate::combinatorics::{split_work_6, unrank_6, TOTAL_COMBINATIONS_6};
-use rand::prelude::SliceRandom;
 use crate::models::{Combination6, Combination7, DrawHistory, RankedGuess, RankedGuess7};
-use crate::progress::ProgressBar;
-use crate::score::{Scorer, TopN, diversify_top_50, diversify_top_50_7};
+use crate::score::{diversify_top_50, diversify_top_50_7, Scorer, TopN};
 use anyhow::Result;
+use rand::prelude::SliceRandom;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -13,11 +12,11 @@ use std::sync::Arc;
 /// Configuração do motor
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
-    pub guess_size: usize,      // 6 ou 7
-    pub top_n: usize,           // quantos resultados (padrão 50)
+    pub guess_size: usize,       // 6 ou 7
+    pub top_n: usize,            // quantos resultados (padrão 50)
     pub max_intersection: usize, // diversificação: max números em comum
     pub calibrate_sample: usize, // tamanho da amostra para calibração
-    pub num_threads: usize,     // threads (0 = auto)
+    pub num_threads: usize,      // threads (0 = auto)
 }
 
 impl Default for EngineConfig {
@@ -45,7 +44,11 @@ impl Engine {
     }
 
     /// Gera Top N palpites de 6 números
-    pub fn generate_top_6(&mut self, history: &DrawHistory, progress: &dyn crate::progress::ProgressReporter) -> Result<Vec<RankedGuess>> {
+    pub fn generate_top_6(
+        &mut self,
+        history: &DrawHistory,
+        progress: &dyn crate::progress::ProgressReporter,
+    ) -> Result<Vec<RankedGuess>> {
         if history.is_empty() {
             anyhow::bail!("Histórico vazio");
         }
@@ -68,27 +71,28 @@ impl Engine {
         let config = &self.config;
 
         // Processamento paralelo
-        let thread_results: Vec<Vec<(f64, Combination6)>> = ranges.par_iter()
+        let thread_results: Vec<Vec<(f64, Combination6)>> = ranges
+            .par_iter()
             .map(|(start, end)| {
                 let mut local_top = TopN::new(config.top_n);
                 let mut processed = 0u64;
-                
+
                 for rank in *start..*end {
                     let comb = unrank_6(rank);
                     let score = scorer.score_6(&comb, history);
                     local_top.push(score, comb);
-                    
+
                     processed += 1;
                     if processed % 10000 == 0 {
                         counter.fetch_add(processed, Ordering::Relaxed);
                         processed = 0;
                     }
                 }
-                
+
                 if processed > 0 {
                     counter.fetch_add(processed, Ordering::Relaxed);
                 }
-                
+
                 local_top.into_sorted_vec()
             })
             .collect();
@@ -121,14 +125,18 @@ impl Engine {
     }
 
     /// Gera Top N palpites de 7 números
-    pub fn generate_top_7(&mut self, history: &DrawHistory, progress: &dyn crate::progress::ProgressReporter) -> Result<Vec<RankedGuess7>> {
+    pub fn generate_top_7(
+        &mut self,
+        history: &DrawHistory,
+        progress: &dyn crate::progress::ProgressReporter,
+    ) -> Result<Vec<RankedGuess7>> {
         if history.is_empty() {
             anyhow::bail!("Histórico vazio");
         }
 
         // Para 7 números, o espaço é muito maior (386M).
         // Usamos uma abordagem híbrida: amostragem + busca local + melhores sub-combinações
-        
+
         progress.set_message("Calibrando modelo...");
         self.scorer.calibrate(history, self.config.calibrate_sample);
         progress.set_message("Buscando melhores combinações de 7...");
@@ -139,22 +147,24 @@ impl Engine {
             self.config.num_threads
         };
 
-        // Estratégia: 
+        // Estratégia:
         // 1. Pega as melhores combinações de 6
         // 2. Para cada uma, tenta adicionar um 7º número
         // 3. Avalia e mantém as melhores
-        
+
         let top_6 = self.generate_top_6(history, progress)?;
         let mut candidates = Vec::new();
-        
+
         // Para cada top combinação de 6, tenta adicionar cada um dos 54 números restantes
         for guess in &top_6 {
             let nums6 = guess.combination.numbers();
             let mut used = [false; 60];
-            for &n in &nums6 { used[(n-1) as usize] = true; }
-            
+            for &n in &nums6 {
+                used[(n - 1) as usize] = true;
+            }
+
             for n in 1..=60 {
-                if !used[(n-1) as usize] {
+                if !used[(n - 1) as usize] {
                     let mut nums7 = [0u8; 7];
                     let mut idx = 0;
                     // Insere mantendo ordem
@@ -171,7 +181,7 @@ impl Engine {
                     if !inserted {
                         nums7[6] = n;
                     }
-                    
+
                     let comb7 = Combination7::from_numbers(&nums7);
                     candidates.push(comb7);
                 }
@@ -198,17 +208,18 @@ impl Engine {
 
         // Avalia em paralelo
         let chunk_size = (total_candidates + num_threads - 1) / num_threads;
-        let results: Vec<Vec<(f64, Combination7)>> = candidates.par_chunks(chunk_size)
+        let results: Vec<Vec<(f64, Combination7)>> = candidates
+            .par_chunks(chunk_size)
             .map(|chunk| {
                 let mut local_top = TopN::new(config.top_n);
                 let mut processed = 0u64;
-                
+
                 for comb7 in chunk {
                     let score = scorer.score_7(comb7, history);
                     local_top.push(score, comb7.clone());
                     processed += 1;
                 }
-                
+
                 counter.fetch_add(processed, Ordering::Relaxed);
                 local_top.into_sorted_vec()
             })
@@ -245,7 +256,11 @@ impl Engine {
         for &n in &nums {
             decades[((n - 1) / 10) as usize] += 1;
         }
-        decades.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("-")
+        decades
+            .iter()
+            .map(|d| d.to_string())
+            .collect::<Vec<_>>()
+            .join("-")
     }
 
     /// Obtém string do perfil de dezenas para combinação de 7
@@ -254,7 +269,11 @@ impl Engine {
         for &n in &comb.numbers {
             decades[((n - 1) / 10) as usize] += 1;
         }
-        decades.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("-")
+        decades
+            .iter()
+            .map(|d| d.to_string())
+            .collect::<Vec<_>>()
+            .join("-")
     }
 }
 
@@ -284,7 +303,10 @@ pub fn generate_cli(
         let mut results = Vec::with_capacity(results7.len());
         for r7 in results7 {
             // Converte a combinação de 7 para a melhor sub-combinação de 6
-            let best_sub = r7.combination.sub_combinations.iter()
+            let best_sub = r7
+                .combination
+                .sub_combinations
+                .iter()
                 .max_by(|a, b| {
                     let sa = engine.scorer.score_6(a, history);
                     let sb = engine.scorer.score_6(b, history);
@@ -293,7 +315,10 @@ pub fn generate_cli(
                 .copied()
                 .unwrap_or(Combination6(0));
             results.push(RankedGuess::new(
-                r7.position, best_sub, r7.score, r7.profile
+                r7.position,
+                best_sub,
+                r7.score,
+                r7.profile,
             ));
         }
         Ok(results)
@@ -303,7 +328,6 @@ pub fn generate_cli(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Draw, DrawHistory};
     use crate::ScoreWeights;
 
     #[test]
